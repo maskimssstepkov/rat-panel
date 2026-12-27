@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: rat-panel
+    runtime: go
+    plan: free
+    region: frankfurt
+    buildCommand: 'go build -trimpath -ldflags "-s -w" -o rat-server ./cmd/server'
+    startCommand: ./rat-server
+    healthCheckPath: /
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: AGENT_TOKEN
+        sync: false

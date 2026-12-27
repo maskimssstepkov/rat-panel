@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAT Panel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230b1220'/%3E%3Ccircle cx='50' cy='50' r='28' fill='none' stroke='%2322d3ee' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='10' fill='%2322d3ee'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #070b12;
+    --bg2: #0d1420;
+    --panel: #101a2b;
+    --panel2: #152238;
+    --border: #223350;
+    --text: #e6ecf5;
+    --muted: #8296b5;
+    --accent: #22d3ee;
+    --accent2: #4f8cff;
+    --green: #34d399;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 70% -10%, #12233d 0%, var(--bg) 60%);
+    color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .hidden { display: none !important; }
+  button {
+    font: inherit; color: var(--text); cursor: pointer;
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 12px;
+    transition: background .12s, border-color .12s, transform .05s;
+  }
+  button:hover { background: #1c2d4a; border-color: #34507a; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: linear-gradient(135deg, #2563eb, #0891b2); border-color: transparent; font-weight: 600; }
+  button.primary:hover { filter: brightness(1.1); }
+  button.danger { border-color: #5b2730; background: #2a161b; }
+  button.danger:hover { background: #3d1d24; border-color: #8a3a46; }
+  button.ghost { background: transparent; }
+  input, textarea {
+    font: inherit; color: var(--text);
+    background: #0a1220; border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--accent2); box-shadow: 0 0 0 2px rgba(79,140,255,.18); }
+  ::placeholder { color: #566b8c; }
+
+  /* login */
+  #loginView {
+    height: 100%; display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .login-card {
+    width: 100%; max-width: 380px; padding: 34px 30px 28px;
+    background: linear-gradient(180deg, rgba(21,34,56,.92), rgba(13,20,32,.94));
+    border: 1px solid var(--border); border-radius: 18px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.55);
+    text-align: center;
+  }
+  .login-card .logo {
+    width: 58px; height: 58px; margin: 0 auto 14px;
+    border-radius: 16px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    font-size: 28px; box-shadow: 0 10px 30px rgba(14,165,233,.35);
+  }
+  .login-card h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: .3px; }
+  .login-card p { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
+  .login-card input { width: 100%; margin-bottom: 12px; padding: 11px 12px; }
+  .login-card button { width: 100%; padding: 11px; }
+  .login-err { color: var(--red); font-size: 13px; min-height: 18px; margin-top: 10px; }
+
+  /* app */
+  #appView { height: 100%; display: flex; flex-direction: column; }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+    background: rgba(10,16,28,.85); backdrop-filter: blur(8px);
+    flex: 0 0 auto;
+  }
+  header .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; }
+  header .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  header .spacer { flex: 1; }
+  .layout { flex: 1; display: flex; min-height: 0; }
+
+  aside {
+    width: 280px; flex: 0 0 auto; border-right: 1px solid var(--border);
+    background: rgba(10,16,28,.6); display: flex; flex-direction: column; min-height: 0;
+  }
+  aside .side-head { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  aside .side-head h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-weight: 600; }
+  aside .side-head input { width: 100%; padding: 7px 9px; font-size: 13px; }
+  #clientList { flex: 1; overflow: auto; padding: 8px; }
+  .client-item {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 10px; border-radius: 10px; cursor: pointer;
+    border: 1px solid transparent; margin-bottom: 4px;
+  }
+  .client-item:hover { background: rgba(79,140,255,.08); }
+  .client-item.active { background: rgba(79,140,255,.14); border-color: rgba(79,140,255,.45); }
+  .client-item .status { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex: 0 0 auto; background: #475569; }
+  .client-item.online .status { background: var(--green); box-shadow: 0 0 8px rgba(52,211,153,.7); }
+  .client-item .cname { font-weight: 600; font-size: 13.5px; word-break: break-all; }
+  .client-item .cmeta { color: var(--muted); font-size: 12px; word-break: break-all; }
+  .empty-hint { color: var(--muted); font-size: 13px; padding: 14px 10px; line-height: 1.6; }
+
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .clientbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+    background: rgba(16,26,43,.55);
+  }
+  .clientbar .name { font-weight: 700; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
+  .badge.on { color: var(--green); border-color: rgba(52,211,153,.4); background: rgba(52,211,153,.08); }
+  .badge.off { color: var(--red); border-color: rgba(248,113,113,.35); background: rgba(248,113,113,.07); }
+
+  .tabs { display: flex; gap: 4px; padding: 8px 16px 0; border-bottom: 1px solid var(--border); flex: 0 0 auto; overflow-x: auto; }
+  .tabs button {
+    background: transparent; border: 1px solid transparent; border-bottom: none;
+    border-radius: 10px 10px 0 0; padding: 9px 14px; color: var(--muted); white-space: nowrap;
+  }
+  .tabs button:hover { color: var(--text); background: rgba(79,140,255,.08); }
+  .tabs button.active { color: var(--text); background: var(--panel); border-color: var(--border); margin-bottom: -1px; padding-bottom: 10px; }
+
+  .tabpane { flex: 1; overflow: auto; padding: 14px 16px; display: none; min-height: 0; }
+  .tabpane.active { display: flex; flex-direction: column; gap: 10px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 0 0 auto; }
+  .toolbar .grow { flex: 1; min-width: 140px; }
+  .hint { color: var(--muted); font-size: 12px; }
+  label.check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; cursor: pointer; user-select: none; }
+  label.check input { accent-color: var(--accent2); }
+
+  /* terminal */
+  #termOut {
+    flex: 1; min-height: 180px; overflow: auto;
+    background: #060a11; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; font-family: var(--mono); font-size: 13px;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .tline { margin: 0 0 6px; }
+  .tline.cmd { color: var(--accent); }
+  .tline.cmd::before { content: "❯ "; color: var(--accent2); }
+  .tline.err { color: #fca5a5; }
+  .tline.meta { color: #64748b; font-size: 12px; }
+  .term-form { display: flex; gap: 8px; align-items: center; flex: 0 0 auto; }
+  .term-form .prompt { color: var(--accent); font-family: var(--mono); font-weight: 700; }
+  .term-form input.cmd { flex: 1; font-family: var(--mono); }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; flex: 0 0 auto; }
+  .quick button { padding: 4px 9px; font-size: 12px; color: var(--muted); }
+  .quick button:hover { color: var(--text); }
+
+  /* screen */
+  .screen-wrap {
+    flex: 1; min-height: 200px; display: flex; align-items: center; justify-content: center;
+    background: #05080d; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; position: relative;
+  }
+  .screen-wrap:fullscreen { border: none; border-radius: 0; background: #000; }
+  .screen-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .screen-wrap .noimg { color: var(--muted); font-size: 13px; }
+  #screenStatus.err { color: var(--red); }
+
+  /* files */
+  .crumbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 0 0 auto; }
+  .crumbar input.path { flex: 1; min-width: 180px; font-family: var(--mono); font-size: 13px; }
+  .filetable {
+    width: 100%; border-collapse: collapse; font-size: 13.5px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+  }
+  .filetable th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; padding: 9px 12px; border-bottom: 1px solid var(--border); background: rgba(10,16,28,.6); }
+  .filetable td { padding: 8px 12px; border-bottom: 1px solid rgba(34,51,80,.5); vertical-align: middle; }
+  .filetable tr:last-child td { border-bottom: none; }
+  .filetable tbody tr:hover { background: rgba(79,140,255,.06); }
+  .fname { display: flex; align-items: center; gap: 8px; cursor: pointer; word-break: break-all; }
+  .fname.dir { color: #93c5fd; font-weight: 600; }
+  .fname .ico { width: 18px; text-align: center; flex: 0 0 auto; }
+  .fsize, .fdate { color: var(--muted); white-space: nowrap; font-size: 12.5px; }
+  .factions { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+  .factions button { padding: 4px 8px; font-size: 12px; }
+  .filetable-wrap { overflow: auto; flex: 1; min-height: 100px; }
+
+  /* system */
+  .sysgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+  .card .k { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 4px; }
+  .card .v { font-size: 14px; word-break: break-word; font-weight: 500; }
+  .card.wide { grid-column: 1 / -1; }
+  .memrow { display: flex; align-items: center; gap: 10px; }
+  .membar { flex: 1; height: 8px; border-radius: 99px; background: #1c2b45; overflow: hidden; min-width: 80px; }
+  .membar > div { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #22d3ee, #4f8cff); width: 0; transition: width .3s; }
+  .sys-section { margin-top: 4px; }
+  .sys-section h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .prebox {
+    background: #060a11; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; font-family: var(--mono); font-size: 12.5px; color: #a8c0e0;
+    white-space: pre-wrap; overflow: auto; max-height: 320px; min-height: 60px;
+  }
+  .clip-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+  .clip-row textarea { flex: 1; min-width: 200px; min-height: 70px; resize: vertical; font-family: var(--mono); font-size: 13px; }
+  .power-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  #toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #16233a; border: 1px solid var(--border); color: var(--text);
+    padding: 10px 16px; border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.5);
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 100; max-width: 90vw;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.err { border-color: #7f2d38; background: #2c161b; }
+
+  @media (max-width: 760px) {
+    aside { width: 200px; }
+    .fsize, .fdate { display: none; }
+  }
+  @media (max-width: 600px) {
+    .layout { flex-direction: column; }
+    aside { width: 100%; max-height: 150px; border-right: none; border-bottom: 1px solid var(--border); }
+    aside .side-head { padding: 8px 10px; }
+    #clientList { display: flex; gap: 6px; padding: 6px; overflow-x: auto; }
+    .client-item { min-width: 150px; margin: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loginView">
+  <form class="login-card" id="loginForm" autocomplete="off">
+    <div class="logo">◉</div>
+    <h1>RAT Panel</h1>
+    <p>Введите пароль для доступа к панели</p>
+    <input type="password" id="loginPass" placeholder="Пароль" autocomplete="current-password" required>
+    <button type="submit" class="primary" id="loginBtn">Войти</button>
+    <div class="login-err" id="loginErr"></div>
+  </form>
+</div>
+
+<div id="appView" class="hidden">
+  <header>
+    <div class="brand"><span class="dot"></span> RAT Panel</div>
+    <div class="spacer"></div>
+    <span class="hint" id="clock"></span>
+    <button class="ghost" id="logoutBtn">Выйти</button>
+  </header>
+  <div class="layout">
+    <aside>
+      <div class="side-head">
+        <h2>Компьютеры</h2>
+        <input id="clientSearch" placeholder="Поиск по имени / пользователю">
+      </div>
+      <div id="clientList"><div class="empty-hint">Ожидание подключения агентов…</div></div>
+    </aside>
+    <main>
+      <div class="clientbar" id="clientbar">
+        <span class="hint">Выберите компьютер слева</span>
+      </div>
+
+      <div class="tabs" id="tabs">
+        <button data-tab="term" class="active">Терминал</button>
+        <button data-tab="screen">Экран</button>
+        <button data-tab="files">Файлы</button>
+        <button data-tab="system">Система</button>
+      </div>
+
+      <section class="tabpane active" id="tab-term">
+        <div class="quick" id="quickCmds">
+          <button data-cmd="whoami">whoami</button>
+          <button data-cmd="ipconfig /all">ipconfig</button>
+          <button data-cmd="systeminfo">systeminfo</button>
+          <button data-cmd="tasklist">tasklist</button>
+          <button data-cmd="dir">dir</button>
+          <button data-cmd="echo %CD%">cwd</button>
+        </div>
+        <div id="termOut"><div class="tline meta">Терминал готов. Введите команду ниже.</div></div>
+        <form class="term-form" id="termForm">
+          <span class="prompt">❯</span>
+          <input class="cmd" id="termInput" placeholder="Команда (cmd / sh)…" autocomplete="off" spellcheck="false">
+          <input id="termCwd" placeholder="Папка (необяз.)" style="width:180px;font-family:var(--mono);font-size:12.5px" autocomplete="off" spellcheck="false">
+          <button type="submit" class="primary" id="termRun">Выполнить</button>
+        </form>
+      </section>
+
+      <section class="tabpane" id="tab-screen">
+        <div class="toolbar">
+          <button id="screenRefresh">Обновить</button>
+          <label class="check"><input type="checkbox" id="screenAuto" checked> Автообновление</label>
+          <button id="screenFull">На весь экран</button>
+          <span class="hint" id="screenStatus">—</span>
+        </div>
+        <div class="screen-wrap" id="screenWrap">
+          <span class="noimg" id="screenNoImg">Нажмите «Обновить» для получения скриншота</span>
+          <img id="screenImg" alt="" style="display:none">
+        </div>
+      </section>
+
+      <section class="tabpane" id="tab-files">
+        <div class="crumbar">
+          <button id="fsUp" title="На уровень выше">↑</button>
+          <input class="path" id="fsPath" placeholder="Путь (пусто = домашняя папка)" spellcheck="false">
+          <button id="fsGo">Перейти</button>
+          <button id="fsRefresh">Обновить</button>
+          <button id="fsDownloadPath">Скачать по пути</button>
+          <button class="primary" id="fsUploadBtn">Загрузить файл</button>
+          <input type="file" id="fsUploadInput" class="hidden">
+        </div>
+        <div class="filetable-wrap">
+          <table class="filetable">
+            <thead>
+              <tr><th>Имя</th><th>Размер</th><th>Изменён</th><th style="text-align:right">Действия</th></tr>
+            </thead>
+            <tbody id="fsBody">
+              <tr><td colspan="4" class="hint" style="padding:16px">Выберите компьютер</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="tabpane" id="tab-system">
+        <div class="toolbar">
+          <button id="sysRefresh" class="primary">Обновить информацию</button>
+          <button id="sysProcs">Показать процессы</button>
+          <span class="hint" id="sysStatus"></span>
+        </div>
+        <div class="sysgrid" id="sysGrid"></div>
+        <div class="sys-section">
+          <h3>Буфер обмена</h3>
+          <div class="clip-row">
+            <textarea id="clipText" placeholder="Текст буфера обмена…"></textarea>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button id="clipGet">Получить с ПК</button>
+              <button id="clipSet">Отправить на ПК</button>
+            </div>
+          </div>
+        </div>
+        <div class="sys-section">
+          <h3>Питание и сеанс</h3>
+          <div class="power-row">
+            <button id="powLock">Заблокировать</button>
+            <button id="powLogoff">Выйти из сеанса</button>
+            <button id="powSleep">Спящий режим</button>
+            <button id="powRestart" class="danger">Перезагрузить</button>
+            <button id="powShutdown" class="danger">Выключить</button>
+          </div>
+        </div>
+        <div class="sys-section">
+          <h3>Процессы</h3>
+          <pre class="prebox" id="procOut">Нажмите «Показать процессы»</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = {
+  clients: [],
+  selectedId: localStorage.getItem('rat_selected') || null,
+  tab: 'term',
+  screenTimer: null,
+  screenBusy: false,
+  fsPath: '',
+  fsParent: '',
+  termHistory: [],
+  termHistIdx: -1,
+  termBusy: false,
+  clientsTimer: null,
+  lastClientsUpdate: 0,
+};
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+let toastTimer = null;
+function toast(msg, isErr) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 2800);
+}
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  if (res.status === 401 && path !== '/api/login') {
+    showLogin();
+    throw new Error('Сессия истекла');
+  }
+  let data;
+  const ct = res.headers.get('content-type') || '';
+  if (ct.includes('application/json')) data = await res.json();
+  else data = await res.text();
+  if (!res.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+  return data;
+}
+
+/* ---------- auth ---------- */
+
+function showLogin() {
+  $('loginView').classList.remove('hidden');
+  $('appView').classList.add('hidden');
+  stopClientsPolling();
+  stopScreen();
+  setTimeout(() => $('loginPass').focus(), 50);
+}
+
+function showApp() {
+  $('loginView').classList.add('hidden');
+  $('appView').classList.remove('hidden');
+  startClientsPolling();
+  loadClients();
+  if (state.selectedId) selectClient(state.selectedId, true);
+}
+
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('loginBtn');
+  $('loginErr').textContent = '';
+  btn.disabled = true;
+  try {
+    await api('/api/login', { password: $('loginPass').value });
+    $('loginPass').value = '';
+    showApp();
+  } catch (err) {
+    $('loginErr').textContent = err.message || 'Ошибка входа';
+    $('loginForm').classList.remove('shake');
+    void $('loginForm').offsetWidth;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('logoutBtn').addEventListener('click', async () => {
+  try { await api('/api/logout', {}); } catch (e) {}
+  showLogin();
+});
+
+/* ---------- clients ---------- */
+
+function startClientsPolling() {
+  stopClientsPolling();
+  state.clientsTimer = setInterval(loadClients, 3000);
+}
+function stopClientsPolling() {
+  clearInterval(state.clientsTimer);
+  state.clientsTimer = null;
+}
+
+async function loadClients() {
+  try {
+    const data = await api('/api/clients');
+    state.clients = data.clients || [];
+    state.clients.sort((a, b) => {
+      if (a.online !== b.online) return a.online ? -1 : 1;
+      return (a.id || '').localeCompare(b.id || '');
+    });
+    if (state.selectedId && !state.clients.find(c => c.id === state.selectedId)) {
+      state.selectedId = null;
+    }
+    renderClients();
+    updateClientBar();
+    if (!state.selectedId && state.clients.length) {
+      const saved = localStorage.getItem('rat_selected');
+      const pick = state.clients.find(c => c.id === saved) || state.clients.find(c => c.online) || state.clients[0];
+      selectClient(pick.id);
+    }
+  } catch (e) {}
+}
+
+function renderClients() {
+  const list = $('clientList');
+  const q = $('clientSearch').value.trim().toLowerCase();
+  const items = state.clients.filter(c => {
+    if (!q) return true;
+    return (c.id + ' ' + c.info.user + ' ' + c.info.hostname + ' ' + c.info.os).toLowerCase().includes(q);
+  });
+  if (!items.length) {
+    list.innerHTML = '<div class="empty-hint">' + (state.clients.length ? 'Ничего не найдено' : 'Ожидание подключения агентов…') + '</div>';
+    return;
+  }
+  list.innerHTML = items.map(c => {
+    const info = c.info || {};
+    const active = c.id === state.selectedId ? ' active' : '';
+    const on = c.online ? ' online' : '';
+    return `<div class="client-item${active}${on}" data-id="${esc(c.id)}">
+      <span class="status"></span>
+      <div style="min-width:0">
+        <div class="cname">${esc(info.hostname || c.id)}</div>
+        <div class="cmeta">${esc(info.user || '?')} · ${esc(info.os || '?')}</div>
+        <div class="cmeta">${c.online ? 'онлайн' : 'офлайн'}${info.local_ip ? ' · ' + esc(info.local_ip) : ''}</div>
+      </div>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('.client-item').forEach(el => {
+    el.addEventListener('click', () => selectClient(el.dataset.id));
+  });
+}
+
+$('clientSearch').addEventListener('input', renderClients);
+
+function currentClient() {
+  return state.clients.find(c => c.id === state.selectedId) || null;
+}
+
+function updateClientBar() {
+  const bar = $('clientbar');
+  const c = currentClient();
+  if (!c) {
+    bar.innerHTML = '<span class="hint">Выберите компьютер слева</span>';
+    return;
+  }
+  const info = c.info || {};
+  const badge = c.online ? '<span class="badge on">● онлайн</span>' : '<span class="badge off">● офлайн</span>';
+  const admin = info.admin ? '<span class="badge">админ</span>' : '';
+  bar.innerHTML = `<span class="name">${esc(info.hostname || c.id)}</span> ${badge} ${admin}
+    <span class="hint">${esc(info.user || '')}@${esc(info.hostname || '')} · ${esc(info.os || '')} · ${esc(info.arch || '')}</span>
+    <span class="spacer" style="flex:1"></span>
+    <button id="pingBtn" style="padding:4px 10px;font-size:12px">Пинг</button>`;
+  $('pingBtn').addEventListener('click', async () => {
+    try {
+      const r = await api('/api/ping', { id: state.selectedId });
+      toast('Пинг: ' + r.ms + ' мс');
+    } catch (e) { toast(e.message, true); }
+  });
+}
+
+function selectClient(id, keepTab) {
+  if (!id) return;
+  const changed = state.selectedId !== id;
+  state.selectedId = id;
+  localStorage.setItem('rat_selected', id);
+  renderClients();
+  updateClientBar();
+  if (changed || !keepTab) {
+    $('termOut').innerHTML = '';
+    addTermLine('meta', 'Подключено к ' + id + '. Введите команду.');
+    $('procOut').textContent = 'Нажмите «Показать процессы»';
+    $('sysGrid').innerHTML = '';
+    $('sysStatus').textContent = '';
+    state.fsPath = '';
+    $('fsBody').innerHTML = '<tr><td colspan="4" class="hint" style="padding:16px">Загрузка…</td></tr>';
+    $('screenImg').style.display = 'none';
+    $('screenNoImg').style.display = '';
+    $('screenStatus').textContent = '—';
+  }
+  refreshCurrentTab();
+}
+
+function refreshCurrentTab() {
+  if (!state.selectedId) return;
+  if (state.tab === 'files') loadDir(state.fsPath);
+  if (state.tab === 'system') refreshSystem();
+  if (state.tab === 'screen') refreshScreen();
+}
+
+/* ---------- tabs ---------- */
+
+$('tabs').querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.tab = btn.dataset.tab;
+    $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tabpane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + state.tab));
+    if (state.tab === 'screen') startScreen();
+    else stopScreen();
+    if (state.tab === 'files') loadDir(state.fsPath);
+    if (state.tab === 'system' && !$('sysGrid').children.length) refreshSystem();
+    if (state.tab === 'term') setTimeout(() => $('termInput').focus(), 30);
+  });
+});
+
+/* ---------- terminal ---------- */
+
+function addTermLine(cls, text) {
+  const out = $('termOut');
+  const div = document.createElement('div');
+  div.className = 'tline ' + cls;
+  div.textContent = text;
+  out.appendChild(div);
+  out.scrollTop = out.scrollHeight;
+}
+
+$('quickCmds').querySelectorAll('button').forEach(b => {
+  b.addEventListener('click', () => {
+    $('termInput').value = b.dataset.cmd;
+    runTerm();
+  });
+});
+
+$('termForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  runTerm();
+});
+
+$('termInput').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowUp') {
+    if (state.termHistory.length) {
+      state.termHistIdx = Math.max(0, (state.termHistIdx < 0 ? state.termHistory.length : state.termHistIdx) - 1);
+      $('termInput').value = state.termHistory[state.termHistIdx] || '';
+      setTimeout(() => $('termInput').setSelectionRange(9999, 9999), 0);
+    }
+    e.preventDefault();
+  } else if (e.key === 'ArrowDown') {
+    if (state.termHistIdx >= 0) {
+      state.termHistIdx++;
+      if (state.termHistIdx >= state.termHistory.length) {
+        state.termHistIdx = -1;
+        $('termInput').value = '';
+      } else {
+        $('termInput').value = state.termHistory[state.termHistIdx];
+      }
+    }
+    e.preventDefault();
+  } else if (e.key === 'l' && e.ctrlKey) {
+    $('termOut').innerHTML = '';
+    e.preventDefault();
+  }
+});
+
+async function runTerm() {
+  const cmd = $('termInput').value.trim();
+  if (!cmd || !state.selectedId) return;
+  if (state.termBusy) { toast('Дождитесь выполнения текущей команды', true); return; }
+  const cwd = $('termCwd').value.trim();
+  state.termHistory.push(cmd);
+  state.termHistIdx = -1;
+  $('termInput').value = '';
+  addTermLine('cmd', cmd + (cwd ? '   [' + cwd + ']' : ''));
+  state.termBusy = true;
+  $('termRun').disabled = true;
+  addTermLine('meta', 'выполняется…');
+  const pending = $('termOut').lastElementChild;
+  try {
+    const r = await api('/api/exec', { id: state.selectedId, command: cmd, cwd: cwd });
+    pending.remove();
+    addTermLine(r.success ? '' : 'err', r.output || '(пусто)');
+    addTermLine('meta', 'завершено за ' + r.duration_ms + ' мс' + (r.success ? '' : ' · код возврата ≠ 0'));
+  } catch (e) {
+    pending.remove();
+    addTermLine('err', e.message);
+  } finally {
+    state.termBusy = false;
+    $('termRun').disabled = false;
+    $('termInput').focus();
+  }
+}
+
+/* ---------- screen ---------- */
+
+function startScreen() {
+  stopScreen();
+  if (!state.selectedId) return;
+  refreshScreen();
+  state.screenTimer = setInterval(() => {
+    if (state.tab === 'screen' && state.selectedId && $('screenAuto').checked) refreshScreen();
+  }, 1200);
+}
+function stopScreen() {
+  clearInterval(state.screenTimer);
+  state.screenTimer = null;
+}
+
+async function refreshScreen() {
+  if (!state.selectedId || state.screenBusy) return;
+  state.screenBusy = true;
+  const id = state.selectedId;
+  try {
+    const res = await fetch('/api/screen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+      credentials: 'same-origin',
+    });
+    if (res.status === 401) { showLogin(); return; }
+    if (!res.ok) {
+      let msg = 'Ошибка ' + res.status;
+      try { const j = await res.json(); msg = j.error || msg; } catch (e) {}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    if (id !== state.selectedId) return;
+    const img = $('screenImg');
+    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+    const url = URL.createObjectURL(blob);
+    img.dataset.url = url;
+    img.src = url;
+    img.style.display = '';
+    $('screenNoImg').style.display = 'none';
+    const st = $('screenStatus');
+    st.textContent = 'Обновлено: ' + new Date().toLocaleTimeString('ru-RU');
+    st.classList.remove('err');
+    state.screenBusy = false;
+  } catch (e) {
+    const st = $('screenStatus');
+    st.textContent = 'Ошибка: ' + e.message;
+    st.classList.add('err');
+  } finally {
+    state.screenBusy = false;
+  }
+}
+
+$('screenRefresh').addEventListener('click', refreshScreen);
+$('screenAuto').addEventListener('change', () => { if ($('screenAuto').checked) startScreen(); });
+
+$('screenFull').addEventListener('click', () => {
+  const wrap = $('screenWrap');
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (wrap.requestFullscreen) wrap.requestFullscreen();
+});
+
+/* ---------- files ---------- */
+
+function fmtSize(n) {
+  if (n === undefined || n === null) return '';
+  if (n < 1024) return n + ' Б';
+  const units = ['КБ', 'МБ', 'ГБ', 'ТБ'];
+  let v = n, i = -1;
+  do { v /= 1024; i++; } while (v >= 1024 && i < units.length - 1);
+  return v.toFixed(v >= 100 ? 0 : 1) + ' ' + units[i];
+}
+function fmtDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' +
+         d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+function joinPath(base, name) {
+  const sep = base.includes('\\') ? '\\' : '/';
+  if (base.endsWith(sep)) return base + name;
+  return base + sep + name;
+}
+
+async function loadDir(path) {
+  if (!state.selectedId) return;
+  $('fsBody').innerHTML = '<tr><td colspan="4" class="hint" style="padding:16px">Загрузка…</td></tr>';
+  try {
+    const r = await api('/api/fs/list', { id: state.selectedId, path: path || '' });
+    const L = r.listing;
+    state.fsPath = L.path;
+    state.fsParent = L.parent || '';
+    $('fsPath').value = L.path;
+    const rows = (L.entries || []).map(e => {
+      const full = joinPath(L.path, e.name);
+      const ico = e.is_dir ? '📁' : '📄';
+      return `<tr>
+        <td><div class="fname${e.is_dir ? ' dir' : ''}" data-full="${esc(full)}" data-dir="${e.is_dir ? '1' : ''}" data-name="${esc(e.name)}"><span class="ico">${ico}</span><span>${esc(e.name)}</span></div></td>
+        <td class="fsize">${e.is_dir ? '—' : fmtSize(e.size)}</td>
+        <td class="fdate">${fmtDate(e.mod_time)}</td>
+        <td><div class="factions">
+          ${e.is_dir ? '' : `<button data-act="dl" data-full="${esc(full)}" data-name="${esc(e.name)}">Скачать</button>`}
+          <button class="danger" data-act="del" data-full="${esc(full)}" data-dir="${e.is_dir ? '1' : ''}" data-name="${esc(e.name)}">Удалить</button>
+        </div></td>
+      </tr>`;
+    }).join('');
+    $('fsBody').innerHTML = rows || '<tr><td colspan="4" class="hint" style="padding:16px">Папка пуста</td></tr>';
+
+    $('fsBody').querySelectorAll('.fname').forEach(el => {
+      el.addEventListener('click', () => {
+        if (el.dataset.dir) loadDir(el.dataset.full);
+        else downloadFile(el.dataset.full, el.dataset.name);
+      });
+    });
+    $('fsBody').querySelectorAll('button[data-act]').forEach(btn => {
+      btn.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        if (btn.dataset.act === 'dl') {
+          downloadFile(btn.dataset.full, btn.dataset.name);
+        } else if (btn.dataset.act === 'del') {
+          const what = btn.dataset.dir ? 'папку' : 'файл';
+          if (!confirm('Удалить ' + what + ' «' + btn.dataset.name + '»?')) return;
+          try {
+            await api('/api/fs/delete', { id: state.selectedId, path: btn.dataset.full });
+            toast('Удалено: ' + btn.dataset.name);
+            loadDir(state.fsPath);
+          } catch (e) { toast(e.message, true); }
+        }
+      });
+    });
+  } catch (e) {
+    $('fsBody').innerHTML = '<tr><td colspan="4" class="hint" style="padding:16px">' + esc(e.message) + '</td></tr>';
+    toast(e.message, true);
+  }
+}
+
+async function downloadFile(path, name) {
+  if (!path) return;
+  toast('Скачивание…');
+  try {
+    const res = await fetch('/api/fs/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: state.selectedId, path }),
+      credentials: 'same-origin',
+    });
+    if (res.status === 401) { showLogin(); return; }
+    if (!res.ok) {
+      let msg = 'Ошибка ' + res.status;
+      try { const j = await res.json(); msg = j.error || msg; } catch (e) {}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    let fname = name || 'file.bin';
+    const cd = res.headers.get('Content-Disposition') || '';
+    const m = cd.match(/filename\*=UTF-8''([^;]+)/);
+    if (m) { try { fname = decodeURIComponent(m[1]); } catch (e) {} }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Скачано: ' + fname + ' (' + fmtSize(blob.size) + ')');
+  } catch (e) { toast(e.message, true); }
+}
+
+$('fsUp').addEventListener('click', () => { if (state.fsParent) loadDir(state.fsParent); });
+$('fsGo').addEventListener('click', () => loadDir($('fsPath').value.trim()));
+$('fsPath').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadDir($('fsPath').value.trim()); });
+$('fsRefresh').addEventListener('click', () => loadDir(state.fsPath));
+$('fsDownloadPath').addEventListener('click', () => {
+  const p = $('fsPath').value.trim();
+  if (!p) { toast('Введите путь к файлу', true); return; }
+  downloadFile(p, p.split(/[\\/]/).pop());
+});
+$('fsUploadBtn').addEventListener('click', () => $('fsUploadInput').click());
+$('fsUploadInput').addEventListener('change', async () => {
+  const input = $('fsUploadInput');
+  const file = input.files[0];
+  if (!file || !state.selectedId) return;
+  if (!state.fsPath) { toast('Сначала откройте папку', true); input.value = ''; return; }
+  const fd = new FormData();
+  fd.append('id', state.selectedId);
+  fd.append('path', state.fsPath);
+  fd.append('file', file);
+  toast('Загрузка ' + file.name + ' (' + fmtSize(file.size) + ')…');
+  try {
+    const res = await fetch('/api/fs/upload', { method: 'POST', body: fd, credentials: 'same-origin' });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || ('HTTP ' + res.status));
+    toast('Загружено: ' + file.name);
+    loadDir(state.fsPath);
+  } catch (e) { toast(e.message, true); }
+  input.value = '';
+});
+
+/* ---------- system ---------- */
+
+function fmtMem(bytes) {
+  if (!bytes) return '0';
+  return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' ГБ';
+}
+function fmtUptime(s) {
+  if (s === undefined || s === null) return '';
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  const parts = [];
+  if (d) parts.push(d + ' д');
+  if (h) parts.push(h + ' ч');
+  parts.push(m + ' мин');
+  return parts.join(' ');
+}
+function sysCard(k, v, wide) {
+  return `<div class="card${wide ? ' wide' : ''}"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`;
+}
+
+async function refreshSystem() {
+  if (!state.selectedId) return;
+  $('sysStatus').textContent = 'Загрузка…';
+  try {
+    const info = await api('/api/info', { id: state.selectedId });
+    const memPct = info.mem_total ? Math.round((info.mem_total - info.mem_free) / info.mem_total * 100) : 0;
+    const cards = [
+      sysCard('Имя компьютера', esc(info.hostname)),
+      sysCard('Пользователь', esc(info.user)),
+      sysCard('Операционная система', esc(info.os)),
+      sysCard('Архитектура', esc(info.arch)),
+      sysCard('Локальный IP', esc(info.local_ip || '—')),
+      sysCard('Ядра CPU', esc(info.cpus)),
+      sysCard('Права администратора', info.admin ? '<span style="color:var(--green)">да</span>' : '<span style="color:var(--yellow)">нет</span>'),
+      sysCard('Время работы агента', fmtUptime(info.uptime_s)),
+      sysCard('Аптайм системы', fmtUptime(info.system_uptime_s)),
+      sysCard('Процессор', esc(info.cpu_model || '—')),
+      sysCard('Версия агента', esc(info.version || '—')),
+      sysCard('Домен', esc(info.domain || '—')),
+      sysCard('ОЗУ', `${fmtMem(info.mem_total)} <span class="hint">(свободно ${fmtMem(info.mem_free)})</span>
+        <div class="memrow" style="margin-top:6px"><div class="membar"><div style="width:${memPct}%"></div></div><span class="hint">${memPct}%</span></div>`, true),
+      sysCard('Путь к агенту', '<span style="font-family:var(--mono);font-size:12px">' + esc(info.exe || '—') + '</span>', true),
+    ];
+    $('sysGrid').innerHTML = cards.join('');
+    $('sysStatus').textContent = 'Обновлено: ' + new Date().toLocaleTimeString('ru-RU');
+
+    const sel = $('sysProcs');
+    sel.dataset.ready = '1';
+  } catch (e) {
+    $('sysStatus').textContent = 'Ошибка: ' + e.message;
+    toast(e.message, true);
+  }
+}
+
+$('sysRefresh').addEventListener('click', refreshSystem);
+
+$('sysProcs').addEventListener('click', async () => {
+  if (!state.selectedId) return;
+  $('procOut').textContent = 'Загрузка…';
+  try {
+    const r = await api('/api/processes', { id: state.selectedId });
+    $('procOut').textContent = r.output || '(пусто)';
+  } catch (e) {
+    $('procOut').textContent = 'Ошибка: ' + e.message;
+    toast(e.message, true);
+  }
+});
+
+$('clipGet').addEventListener('click', async () => {
+  if (!state.selectedId) return;
+  try {
+    const r = await api('/api/clipboard', { id: state.selectedId, action: 'get' });
+    $('clipText').value = r.text || '';
+    toast('Буфер обмена получен');
+  } catch (e) { toast(e.message, true); }
+});
+$('clipSet').addEventListener('click', async () => {
+  if (!state.selectedId) return;
+  try {
+    await api('/api/clipboard', { id: state.selectedId, action: 'set', text: $('clipText').value });
+    toast('Буфер обмена обновлён на ПК');
+  } catch (e) { toast(e.message, true); }
+});
+
+function bindPower(id, action, confirmText) {
+  $(id).addEventListener('click', async () => {
+    if (!state.selectedId) return;
+    if (confirmText && !confirm(confirmText)) return;
+    try {
+      await api('/api/power', { id: state.selectedId, action });
+      toast('Команда отправлена: ' + action);
+    } catch (e) { toast(e.message, true); }
+  });
+}
+bindPower('powLock', 'lock', null);
+bindPower('powLogoff', 'logoff', 'Выйти из сеанса пользователя на ПК?');
+bindPower('powSleep', 'sleep', 'Перевести ПК в спящий режим?');
+bindPower('powRestart', 'restart', 'Перезагрузить ПК?');
+bindPower('powShutdown', 'shutdown', 'Выключить ПК?');
+
+/* ---------- boot ---------- */
+
+setInterval(() => {
+  $('clock').textContent = new Date().toLocaleTimeString('ru-RU');
+}, 1000);
+
+(async function boot() {
+  try {
+    const r = await fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json());
+    if (r.authed) showApp(); else showLogin();
+  } catch (e) { showLogin(); }
+})();
+</script>
+</body>
+</html>
